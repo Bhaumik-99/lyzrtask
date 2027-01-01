@@ -3,6 +3,7 @@ import { getLlmRuntimeConfig, setRuntimeLlmOverride } from '@/lib/agents/llm';
 import { listAllAgentRuns } from '@/lib/db';
 import { ensureSeeded } from '@/lib/seed';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {

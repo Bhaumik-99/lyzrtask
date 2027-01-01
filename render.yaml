@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: tarnfield-underwriting-workbench
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.17.1
+      - key: NODE_ENV
+        value: production
+      # Optional: Set ONE provider key in Render Dashboard to enable Live LLM tool-calling agents
+      - key: LLM_PROVIDER
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Optional: When upgrading to a paid Render plan with a Persistent Disk mounted at /var/data,
+      # uncomment the disk block below and set TARNFIELD_DB_PATH=/var/data/tarnfield.sqlite
+      # - key: TARNFIELD_DB_PATH
+      #   value: /var/data/tarnfield.sqlite
+    # disk:
+    #   name: tarnfield-sqlite-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

@@ -12,6 +12,7 @@ import { canPersonaApproveQuote, getPersonaById } from '@/lib/domain/authority';
 import { ensureSeeded } from '@/lib/seed';
 import type { AuthorityTier, UnderwriterDecision } from '@/lib/types';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(

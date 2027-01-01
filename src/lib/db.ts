@@ -25,6 +25,13 @@ function resolveDbPath(): string {
     return _resolvedDbPath;
   }
 
+  if (process.env.VERCEL) {
+    const tmpDir = path.join(os.tmpdir(), 'tarnfield-data');
+    fs.mkdirSync(tmpDir, { recursive: true });
+    _resolvedDbPath = path.join(tmpDir, 'tarnfield.sqlite');
+    return _resolvedDbPath;
+  }
+
   const localDir = path.join(process.cwd(), 'data');
   try {
     fs.mkdirSync(localDir, { recursive: true });
@@ -52,7 +59,11 @@ export function getDb(): DatabaseSync {
   if (_db) return _db;
   const dbPath = resolveDbPath();
   const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA journal_mode = WAL;');
+  try {
+    db.exec('PRAGMA journal_mode = WAL;');
+  } catch {
+    // Fallback to default journal mode on filesystems without WAL support
+  }
   db.exec('PRAGMA foreign_keys = ON;');
 
   db.exec(`

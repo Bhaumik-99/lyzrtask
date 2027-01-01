@@ -87,6 +87,27 @@ npm run dev
 
 ---
 
+## Deploying to Vercel or Render
+
+### Deploy on Vercel
+This repository includes [vercel.json](vercel.json), `"engines": { "node": "22.x" }`, and `outputFileTracingIncludes` in [next.config.ts](next.config.ts) so `sample-data/**` PDFs and XLSX workbooks are bundled into serverless API functions automatically.
+
+1. Import `https://github.com/Bhaumik-99/lyzrtask` in the Vercel Dashboard.
+2. Keep the detected **Next.js** framework preset (Node.js `22.x` is picked up automatically from `package.json`).
+3. *(Optional)* Add one LLM provider key under **Environment Variables** (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY`) to run live multi-turn LLM tool-calling loops. Without a key, the app runs out-of-the-box in Deterministic Fallback mode.
+4. Click **Deploy**.
+   - *Note on Vercel serverless storage:* SQLite runs in `/tmp/tarnfield-data/tarnfield.sqlite` and auto-seeds on cold start from bundled `sample-data/`. For permanent multi-instance persistence across cold starts, point `src/lib/db.ts` at Postgres/Turso or deploy on Render with a Persistent Disk.
+
+### Deploy on Render (Blueprint)
+This repository includes [render.yaml](render.yaml), [.node-version](.node-version) (`22`), and a `/api/health` readiness endpoint.
+
+1. In the Render Dashboard, choose **New → Blueprint** and connect `https://github.com/Bhaumik-99/lyzrtask`.
+2. Render automatically reads `render.yaml` (`npm ci && npm run build`, `npm run start:render`, Node `22.17.1`, health check `/api/health`).
+3. *(Optional)* Supply `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GEMINI_API_KEY` when prompted for env vars.
+4. *(Optional persistent disk on paid plans)* Uncomment the `disk:` block and `TARNFIELD_DB_PATH=/var/data/tarnfield.sqlite` in `render.yaml` to retain all decisions, uploaded files, and audit events across deploys.
+
+---
+
 ## Assumptions & Design Decisions
 
 1. **Coexistence with Existing PAS:** Tarnfield operates an existing Policy Admin System; rather than replacing it, this workbench sits between the shared broker inbox and the PAS — querying PAS during intake for clearance/history and pushing verified intake + decision data via an explicit human-triggered `Sync to PAS` action.

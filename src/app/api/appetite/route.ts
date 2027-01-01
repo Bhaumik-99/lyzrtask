@@ -4,6 +4,7 @@ import type { AppetiteGuideConfig } from '@/lib/domain/appetite';
 import { AUTHORITY_MATRIX, DECLINATION_REASON_CODES, getPersonaById } from '@/lib/domain/authority';
 import { ensureSeeded } from '@/lib/seed';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {

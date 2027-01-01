@@ -2,10 +2,14 @@
   "name": "tarnfield-underwriting-workbench",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:render": "next start -H 0.0.0.0 -p ${PORT:-10000}",
     "lint": "next lint",
     "generate:samples": "tsx scripts/generate-samples.ts",
     "verify": "tsx scripts/verify-pipeline.ts"

@@ -327,6 +327,9 @@ export async function ensureSeeded(): Promise<void> {
         }
       }
     }
-  })();
+  })().catch((err) => {
+    seedPromise = null;
+    throw err;
+  });
   return seedPromise;
 }

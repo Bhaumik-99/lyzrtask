@@ -4,7 +4,9 @@ import { getAgentRunsForSubmission, getAuditEvents, getSubmissionById } from '@/
 import { getPersonaById } from '@/lib/domain/authority';
 import { ensureSeeded } from '@/lib/seed';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function POST(
   req: Request,
