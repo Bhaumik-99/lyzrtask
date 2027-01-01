@@ -377,7 +377,7 @@ export interface PasAccountRecord {
 }
 
 export interface LlmRuntimeConfig {
-  provider: 'none' | 'anthropic' | 'openai' | 'gemini';
+  provider: 'none' | 'groq' | 'anthropic' | 'openai' | 'gemini';
   modelId: string;
   hasApiKey: boolean;
   source: 'env' | 'runtime_override' | 'none';

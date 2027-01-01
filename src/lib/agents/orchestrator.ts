@@ -47,7 +47,8 @@ function makeToolTrace(
 
 export async function runUnderwritingAgentPipeline(
   submissionId: string,
-  triggeredBy: { id: string; name: string; role: string }
+  triggeredBy: { id: string; name: string; role: string },
+  options?: { forceDeterministic?: boolean }
 ): Promise<{ run: AgentRunRecord; submissionId: string }> {
   const submission = getSubmissionById(submissionId);
   if (!submission) {
@@ -63,7 +64,7 @@ export async function runUnderwritingAgentPipeline(
   const startedAtIso = new Date().toISOString();
 
   const creds = getResolvedLlmCredentials();
-  const useLiveLlm = creds.provider !== 'none' && Boolean(creds.apiKey);
+  const useLiveLlm = !options?.forceDeterministic && creds.provider !== 'none' && Boolean(creds.apiKey);
 
   appendAuditEvent({
     submissionId,
@@ -170,7 +171,7 @@ export async function runUnderwritingAgentPipeline(
     agentId: 'intake-extractor',
     agentTitle: 'Intake & Extraction Agent',
     systemPrompt:
-      'You are Tarnfield Commercial Insurance Intake & Extraction Agent. Always invoke parse_submission_documents, parse_sov_workbook, and extract_and_reconcile_fields in order. Then concisely summarize extracted insured details, computed SOV TIV, and any cross-document discrepancies detected. Never fabricate values.',
+      'You are Tarnfield Commercial Insurance Intake & Extraction Agent. Always invoke parse_submission_documents, parse_sov_workbook, and extract_and_reconcile_fields. Then write a crisp 2-3 sentence plain-text summary (no markdown tables) of extracted insured details, computed SOV TIV, and discrepancies. Never fabricate values.',
     userPrompt: `Process submission ${submission.id} from ${submission.brokerName} (${submission.brokerFirm}). Email subject: "${submission.emailSubject}". Documents attached: ${documents.map((d) => d.filename).join(', ')}.`,
     tools: [
       {
@@ -230,7 +231,7 @@ export async function runUnderwritingAgentPipeline(
     agentId: 'appetite-evaluator',
     agentTitle: 'Appetite, PAS & Hazard Agent',
     systemPrompt:
-      'You are Tarnfield Appetite & Hazard Evaluation Agent. Call query_policy_admin_system first to check broker clearance/existing policies, then call evaluate_appetite_and_authority against Tarnfield Appetite Guide. Cite exact rule IDs in your summary.',
+      'You are Tarnfield Appetite & Hazard Evaluation Agent. Call query_policy_admin_system and evaluate_appetite_and_authority. Then write a crisp 2-3 sentence plain-text summary (no markdown tables) citing exact rule IDs and required authority tier.',
     userPrompt: `Evaluate PAS clearance, NAICS appetite, COPE/CAT hazards, 5-year loss ratio, and underwriting authority tier for ${ctx.extracted?.namedInsured} (FEIN ${ctx.extracted?.fein}, NAICS ${ctx.extracted?.naicsCode}).`,
     tools: [
       {
@@ -283,7 +284,7 @@ export async function runUnderwritingAgentPipeline(
     agentId: 'completeness-checker',
     agentTitle: 'Completeness & Broker RFI Agent',
     systemPrompt:
-      'You are Tarnfield Submission Completeness & Broker RFI Agent. Call check_completeness_and_draft_rfi to separate Hard Blockers from Binding Subjectivities. Summarize what is missing and confirm the drafted broker email is ready for Underwriting Assistant review (never auto-send).',
+      'You are Tarnfield Submission Completeness & Broker RFI Agent. Call check_completeness_and_draft_rfi to separate Hard Blockers from Binding Subjectivities. Respond in 2 concise plain-text sentences summarizing missing items and noting the RFI draft awaits Underwriting Assistant review.',
     userPrompt: `Check intake completeness for ${ctx.extracted?.namedInsured} (${submission.id}) and prepare a broker RFI if any hard blockers or discrepancies exist.`,
     tools: [
       {
@@ -323,7 +324,7 @@ export async function runUnderwritingAgentPipeline(
     agentId: 'triage-synthesizer',
     agentTitle: 'Underwriting Triage & Recommendation Agent',
     systemPrompt:
-      'You are Tarnfield Underwriting Triage & Recommendation Agent. Call synthesize_underwriting_brief, then write a crisp 3-sentence underwriting memo for the human underwriter explaining the recommended disposition (QUOTE, REQUEST_INFO, REFER, or DECLINE), exact authority tier, and top risk factors. Remember: you only recommend; a human underwriter makes the final decision.',
+      'You are Tarnfield Underwriting Triage & Recommendation Agent. Call synthesize_underwriting_brief, then write a crisp 3-sentence plain-text underwriting memo (no markdown tables) explaining recommended disposition, authority tier, and top risk factors. You only recommend; a human underwriter decides.',
     userPrompt: `Synthesize the final Underwriting Decision Brief and recommendation for ${ctx.extracted?.namedInsured} (${submission.id}).`,
     tools: [
       {

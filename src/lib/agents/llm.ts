@@ -10,8 +10,10 @@ export interface AgentToolDef {
   };
 }
 
+type LlmProviderName = 'none' | 'groq' | 'anthropic' | 'openai' | 'gemini';
+
 interface RuntimeOverride {
-  provider: 'none' | 'anthropic' | 'openai' | 'gemini';
+  provider: LlmProviderName;
   apiKey: string;
   modelId: string;
 }
@@ -27,7 +29,7 @@ export function setRuntimeLlmOverride(override: RuntimeOverride | null): void {
 }
 
 export function getResolvedLlmCredentials(): {
-  provider: 'none' | 'anthropic' | 'openai' | 'gemini';
+  provider: LlmProviderName;
   apiKey: string;
   modelId: string;
   source: 'env' | 'runtime_override' | 'none';
@@ -43,6 +45,14 @@ export function getResolvedLlmCredentials(): {
 
   const preferred = (process.env.LLM_PROVIDER || '').toLowerCase().trim();
 
+  if ((preferred === 'groq' || !preferred) && process.env.GROQ_API_KEY) {
+    return {
+      provider: 'groq',
+      apiKey: process.env.GROQ_API_KEY,
+      modelId: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+      source: 'env',
+    };
+  }
   if ((preferred === 'anthropic' || !preferred) && process.env.ANTHROPIC_API_KEY) {
     return {
       provider: 'anthropic',
@@ -106,7 +116,12 @@ export async function runLlmToolLoop(params: {
   const toolCalls: ToolCallTrace[] = [];
   let totalTokens = 0;
 
-  if (creds.provider === 'openai') {
+  if (creds.provider === 'openai' || creds.provider === 'groq') {
+    const endpoint =
+      creds.provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://api.openai.com/v1/chat/completions';
+    const providerLabel = creds.provider === 'groq' ? 'Groq' : 'OpenAI';
     const messages: Array<Record<string, unknown>> = [
       { role: 'system', content: params.systemPrompt },
       { role: 'user', content: params.userPrompt },
@@ -120,23 +135,54 @@ export async function runLlmToolLoop(params: {
       },
     }));
 
+    let activeModel = creds.modelId;
+
     for (let step = 0; step < maxSteps; step++) {
-      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      const requestBody: Record<string, unknown> = {
+        model: activeModel,
+        messages,
+        tools: openAiTools,
+        tool_choice: 'auto',
+        temperature: 0.1,
+        max_completion_tokens: 450,
+      };
+      if (creds.provider === 'groq' && activeModel.startsWith('openai/gpt-oss-')) {
+        requestBody.reasoning_effort = 'low';
+      }
+
+      let resp = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${creds.apiKey}`,
         },
-        body: JSON.stringify({
-          model: creds.modelId,
-          messages,
-          tools: openAiTools,
-          temperature: 0.1,
-        }),
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify(requestBody),
       });
+
+      // On Groq free-tier 429 TPM limit, switch seamlessly to alternate Groq tool-calling model bucket
+      if (creds.provider === 'groq' && resp.status === 429) {
+        const altModel =
+          activeModel === 'openai/gpt-oss-120b' ? 'openai/gpt-oss-20b' : 'qwen/qwen3.8-27b';
+        activeModel = altModel;
+        requestBody.model = altModel;
+        if (!altModel.startsWith('openai/gpt-oss-')) {
+          delete requestBody.reasoning_effort;
+        }
+        resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${creds.apiKey}`,
+          },
+          signal: AbortSignal.timeout(25000),
+          body: JSON.stringify(requestBody),
+        });
+      }
+
       if (!resp.ok) {
         const errText = await resp.text();
-        throw new Error(`OpenAI API error ${resp.status}: ${errText.slice(0, 200)}`);
+        throw new Error(`${providerLabel} API error ${resp.status}: ${errText.slice(0, 200)}`);
       }
       const data = (await resp.json()) as {
         usage?: { total_tokens?: number };
@@ -181,7 +227,7 @@ export async function runLlmToolLoop(params: {
           messages.push({
             role: 'tool',
             tool_call_id: tc.id,
-            content: JSON.stringify(output).slice(0, 12000),
+            content: JSON.stringify(output).slice(0, 3200),
           });
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
@@ -220,6 +266,7 @@ export async function runLlmToolLoop(params: {
           'x-api-key': creds.apiKey,
           'anthropic-version': '2023-06-01',
         },
+        signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           model: creds.modelId,
           max_tokens: 1500,
@@ -322,6 +369,7 @@ export async function runLlmToolLoop(params: {
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(25000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: params.systemPrompt }] },
         contents,

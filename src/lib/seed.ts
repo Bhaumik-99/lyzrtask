@@ -252,12 +252,17 @@ export async function ensureSeeded(): Promise<void> {
         timestamp: meta.receivedAt,
       });
 
-      // Run the real 4-agent pipeline on every seeded submission
-      await runUnderwritingAgentPipeline(meta.id, {
-        id: 'system-intake',
-        name: 'Auto-Intake Trigger',
-        role: 'SYSTEM',
-      });
+      // Run the 4-agent pipeline deterministically on initial seed so cold starts stay <300ms
+      // and never hit LLM rate limits; live user Re-Runs and new ingests use the configured LLM provider.
+      await runUnderwritingAgentPipeline(
+        meta.id,
+        {
+          id: 'system-intake',
+          name: 'Auto-Intake Trigger',
+          role: 'SYSTEM',
+        },
+        { forceDeterministic: true }
+      );
 
       // For SUB-2026-0423 (Great Lakes Specialty Foods), add realistic completed PAS sync + Senior UW Quote sign-off
       // so Compliance Lead & CUO can inspect a full end-to-end closed audit record immediately.

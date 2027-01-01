@@ -17,7 +17,7 @@ export async function GET() {
 export async function POST(req: Request) {
   await ensureSeeded();
   const body = (await req.json()) as {
-    provider: 'none' | 'anthropic' | 'openai' | 'gemini';
+    provider: 'none' | 'groq' | 'anthropic' | 'openai' | 'gemini';
     apiKey?: string;
     modelId?: string;
   };
@@ -29,11 +29,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Valid API key is required for Live LLM mode.' }, { status: 400 });
     }
     const defaultModel =
-      body.provider === 'anthropic'
-        ? 'claude-sonnet-4-20250514'
-        : body.provider === 'openai'
-          ? 'gpt-4o'
-          : 'gemini-2.5-flash';
+      body.provider === 'groq'
+        ? 'openai/gpt-oss-120b'
+        : body.provider === 'anthropic'
+          ? 'claude-sonnet-4-20250514'
+          : body.provider === 'openai'
+            ? 'gpt-4o'
+            : 'gemini-2.5-flash';
     setRuntimeLlmOverride({
       provider: body.provider,
       apiKey: body.apiKey.trim(),

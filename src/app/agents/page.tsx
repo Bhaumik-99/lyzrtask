@@ -39,7 +39,7 @@ const AGENT_ARCHITECTURE = [
 export default function AgentRuntimePage() {
   const [config, setConfig] = useState<LlmRuntimeConfig | null>(null);
   const [runs, setRuns] = useState<AgentRunRecord[]>([]);
-  const [provider, setProvider] = useState<'none' | 'anthropic' | 'openai' | 'gemini'>('none');
+  const [provider, setProvider] = useState<'none' | 'groq' | 'anthropic' | 'openai' | 'gemini'>('none');
   const [modelId, setModelId] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
@@ -107,7 +107,7 @@ export default function AgentRuntimePage() {
               Active Execution Mode
             </span>
             <p className="text-[11.5px] text-[#596170]">
-              Supply an Anthropic, OpenAI, or Gemini key (via <span className="font-mono-num">.env.local</span> or below in server memory) to drive multi-turn LLM tool-calling loops. Without a key, the exact same 4 agents and real parsers run in transparent Deterministic Fallback mode.
+              Supply a Groq, Anthropic, OpenAI, or Gemini key (via <span className="font-mono-num">.env.local</span> or below in server memory) to drive multi-turn LLM tool-calling loops. Without a key, the exact same 4 agents and real parsers run in transparent Deterministic Fallback mode.
             </p>
           </div>
           {config && (
@@ -130,9 +130,10 @@ export default function AgentRuntimePage() {
             <select
               value={provider}
               onChange={(e) => {
-                const p = e.target.value as 'none' | 'anthropic' | 'openai' | 'gemini';
+                const p = e.target.value as 'none' | 'groq' | 'anthropic' | 'openai' | 'gemini';
                 setProvider(p);
-                if (p === 'anthropic') setModelId('claude-sonnet-4-20250514');
+                if (p === 'groq') setModelId('openai/gpt-oss-120b');
+                else if (p === 'anthropic') setModelId('claude-sonnet-4-20250514');
                 else if (p === 'openai') setModelId('gpt-4o');
                 else if (p === 'gemini') setModelId('gemini-2.5-flash');
                 else setModelId('deterministic-rules-v2026.2');
@@ -140,6 +141,7 @@ export default function AgentRuntimePage() {
               className="w-full border border-[#C4C4BC] rounded-[3px] px-2.5 py-1.5 text-[12px] bg-white"
             >
               <option value="none">Deterministic Fallback (No Key Required)</option>
+              <option value="groq">Groq (openai/gpt-oss-120b Tool Calling)</option>
               <option value="anthropic">Anthropic Claude (Tool Calling)</option>
               <option value="openai">OpenAI GPT-4o (Tool Calling)</option>
               <option value="gemini">Google Gemini (Function Calling)</option>
